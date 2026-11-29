@@ -19,10 +19,20 @@ class CallStateReceiver : BroadcastReceiver() {
                 if (!Prefs.isEnabled(context)) return
                 // Jangan tutup kalau sedang ada panggilan lain yang aktif
                 if (Prefs.isOffHook(context)) return
+
+                @Suppress("DEPRECATION")
+                val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
+
                 try {
                     val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
                     @Suppress("DEPRECATION")
-                    tm.endCall()
+                    val ended = tm.endCall()
+                    if (ended) {
+                        LogStore.add(context, number, "cadangan")
+                    } else if (!number.isNullOrEmpty()) {
+                        // siaran kedua yang membawa nomor: lengkapi entri tanpa nomor tadi
+                        LogStore.add(context, number, "cadangan", requireRecentUnknown = true)
+                    }
                 } catch (_: SecurityException) {
                     // izin ANSWER_PHONE_CALLS belum diberikan
                 }

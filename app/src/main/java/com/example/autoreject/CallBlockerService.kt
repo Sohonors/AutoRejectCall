@@ -12,15 +12,21 @@ class CallBlockerService : CallScreeningService() {
             callDetails.callDirection == Call.Details.DIRECTION_INCOMING
         } else true
 
-        val response = if (incoming && Prefs.isEnabled(this)) {
-            CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipNotification(true)
-                .build()
+        if (incoming && Prefs.isEnabled(this)) {
+            respondToCall(
+                callDetails,
+                CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipNotification(true)
+                    .build()
+            )
+            try {
+                LogStore.add(this, callDetails.handle?.schemeSpecificPart, "penyaring")
+            } catch (_: Exception) {
+            }
         } else {
-            CallResponse.Builder().build() // biarkan lewat
+            respondToCall(callDetails, CallResponse.Builder().build()) // biarkan lewat
         }
-        respondToCall(callDetails, response)
     }
 }
