@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Di GitHub Actions nomor build naik otomatis, jadi tiap APK baru bisa menimpa yang lama.
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.example.autoreject"
     compileSdk = 34
@@ -11,8 +14,19 @@ android {
         applicationId = "com.example.autoreject"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = runNumber
+        versionName = "1.$runNumber"
+    }
+
+    // Kunci tanda tangan tetap (bukan kunci acak per build) supaya APK baru
+    // bisa dipasang menimpa versi lama tanpa uninstall.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     compileOptions {

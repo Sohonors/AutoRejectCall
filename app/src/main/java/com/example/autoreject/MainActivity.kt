@@ -2,6 +2,7 @@ package com.example.autoreject
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,10 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -118,6 +123,11 @@ class MainActivity : Activity() {
         }
         root.addView(status)
 
+        root.addView(Button(this).apply {
+            text = "Cek update"
+            setOnClickListener { checkUpdate() }
+        })
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -207,7 +217,56 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    /** Cek rilis terbaru di GitHub; kalau ada yang lebih baru, tawarkan unduh. */
+    private fun checkUpdate() {
+        Toast.makeText(this, "Mengecek update...", Toast.LENGTH_SHORT).show()
+        Thread {
+            var message: String
+            var downloadUrl: String? = null
+            try {
+                val conn = URL("https://api.github.com/repos/$REPO/releases/latest")
+                    .openConnection() as HttpURLConnection
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 10_000
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                if (conn.responseCode != 200) {
+                    throw IllegalStateException("GitHub membalas ${conn.responseCode} (repo harus publik)")
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val latest = json.getString("tag_name").filter { it.isDigit() }.toIntOrNull() ?: 0
+                @Suppress("DEPRECATION")
+                val current = packageManager.getPackageInfo(packageName, 0).longVersionCode
+                if (latest > current) {
+                    val assets = json.optJSONArray("assets")
+                    downloadUrl = assets?.optJSONObject(0)?.optString("browser_download_url")
+                        ?: json.optString("html_url")
+                    message = "Versi baru tersedia (build $latest, terpasang $current). Unduh sekarang?"
+                } else {
+                    message = "Sudah versi terbaru (build $current)."
+                }
+            } catch (e: Exception) {
+                message = "Gagal cek update: ${e.message}"
+            }
+            runOnUiThread {
+                val b = AlertDialog.Builder(this).setMessage(message)
+                if (downloadUrl != null) {
+                    b.setPositiveButton("Unduh") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)))
+                    }
+                    b.setNegativeButton("Nanti", null)
+                } else {
+                    b.setPositiveButton("OK", null)
+                }
+                b.show()
+            }
+        }.start()
+    }
+
     private fun ok(b: Boolean) = if (b) "OK" else "BELUM"
+
+    private companion object {
+        const val REPO = "Sohonors/AutoRejectCall"
+    }
 
     private fun refresh() {
         toggle.isChecked = Prefs.isEnabled(this)
